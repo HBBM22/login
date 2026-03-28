@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "Poppins", sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .dashboard-container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            width: 90%;
+            max-width: 500px;
+            padding: 2.5rem;
+            text-align: center;
+            animation: slideUp 0.5s ease;
+        }
+        
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .user-icon {
+            font-size: 5rem;
+            color: #667eea;
+            margin-bottom: 1rem;
+        }
+        
+        h1 {
+            color: #333;
+            margin-bottom: 0.5rem;
+            font-size: 1.8rem;
+        }
+        
+        .welcome-text {
+            color: #666;
+            margin-bottom: 1.5rem;
+            font-size: 1rem;
+        }
+        
+        .user-info {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 1.5rem;
+            margin: 1.5rem 0;
+            text-align: left;
+        }
+        
+        .user-info p {
+            margin: 0.8rem 0;
+            color: #555;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            word-break: break-all;
+        }
+        
+        .user-info i {
+            width: 25px;
+            color: #667eea;
+        }
+        
+        .logout-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            font-size: 1rem;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 500;
+        }
+        
+        .logout-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
+        }
+        
+        .logout-btn:active {
+            transform: translateY(0);
+        }
+        
+        .resend-btn {
+            background: #ff9800;
+            margin-top: 10px;
+        }
+        
+        .resend-btn:hover {
+            background: #f57c00;
+        }
+        
+        .verify-warning {
+            background: #fff3cd;
+            color: #856404;
+            padding: 10px;
+            border-radius: 8px;
+            margin: 15px 0;
+            font-size: 0.9rem;
+        }
+        
+        @media (max-width: 600px) {
+            .dashboard-container {
+                padding: 1.5rem;
+                width: 95%;
+            }
+            
+            h1 {
+                font-size: 1.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard-container">
+        <div class="user-icon">
+            <i class="fas fa-user-circle"></i>
+        </div>
+        <h1 id="userName">Welcome!</h1>
+        <p class="welcome-text">You have successfully logged in to your account</p>
+        
+        <div id="verifyWarning" class="verify-warning" style="display:none;">
+            <i class="fas fa-exclamation-triangle"></i>
+            Your email is not verified. Please check your inbox.
+            <button id="resendVerifyBtn" style="margin-top: 10px; padding: 5px 15px; font-size: 0.8rem;">Resend Verification Email</button>
+        </div>
+        
+        <div class="user-info">
+            <p><i class="fas fa-envelope"></i> <span id="userEmail">Email</span></p>
+            <p><i class="fas fa-check-circle"></i> Status: <span id="loginStatus">Authenticated User</span></p>
+            <p><i class="fas fa-id-card"></i> User ID: <span id="userId">Loading...</span></p>
+        </div>
+        
+        <button class="logout-btn" id="logoutBtn">
+            <i class="fas fa-sign-out-alt"></i> Logout
+        </button>
+    </div>
+    
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js";
+        import { getAuth, signOut, sendEmailVerification } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js";
+        import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js";
+        
+        // Firebase configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyAKCOftqKG4LmDT1di10CX4P9zGerVnNLo",
+            authDomain: "login-248fe.firebaseapp.com",
+            projectId: "login-248fe",
+            storageBucket: "login-248fe.firebasestorage.app",
+            messagingSenderId: "962489708286",
+            appId: "1:962489708286:web:8c074acfb5446fd8f7bfaf"
+        };
+        
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        
+        // Check if user is logged in
+        const isLoggedIn = localStorage.getItem('isLoggedIn');
+        const userEmail = localStorage.getItem('userEmail');
+        const userId = localStorage.getItem('userId');
+        let userName = localStorage.getItem('userName');
+        
+        if (!isLoggedIn || isLoggedIn !== 'true') {
+            window.location.href = "index.html";
+        }
+        
+        // Display user info
+        document.getElementById('userEmail').textContent = userEmail || 'No email provided';
+        document.getElementById('userId').textContent = userId || 'Not available';
+        
+        // Check email verification status
+        auth.onAuthStateChanged(async (user) => {
+            if (user) {
+                await user.reload();
+                if (!user.emailVerified) {
+                    document.getElementById('verifyWarning').style.display = 'block';
+                    document.getElementById('loginStatus').textContent = 'Email Not Verified';
+                } else {
+                    document.getElementById('verifyWarning').style.display = 'none';
+                    document.getElementById('loginStatus').textContent = 'Email Verified';
+                }
+            }
+        });
+        
+        // Try to get user name from Firestore if not in localStorage
+        if ((!userName || userName === 'null') && userId) {
+            try {
+                const userDoc = await getDoc(doc(db, "users", userId));
+                if (userDoc.exists()) {
+                    const userData = userDoc.data();
+                    userName = `${userData.firstName} ${userData.lastName}`;
+                    localStorage.setItem('userName', userName);
+                }
+            } catch (error) {
+                console.error("Error fetching user data:", error);
+            }
+        }
+        
+        document.getElementById('userName').textContent = userName && userName !== 'null' ? `Hello, ${userName}!` : 'Welcome!';
+        
+        // Resend verification email
+        const resendBtn = document.getElementById('resendVerifyBtn');
+        if (resendBtn) {
+            resendBtn.addEventListener('click', async () => {
+                const user = auth.currentUser;
+                if (user) {
+                    try {
+                        await sendEmailVerification(user);
+                        alert('Verification email resent! Please check your inbox.');
+                    } catch (error) {
+                        console.error("Error resending email:", error);
+                        alert('Error sending verification email. Please try again.');
+                    }
+                }
+            });
+        }
+        
+        // Logout functionality
+        const logoutBtn = document.getElementById('logoutBtn');
+        
+        logoutBtn.addEventListener('click', async () => {
+            try {
+                await signOut(auth);
+                localStorage.removeItem('isLoggedIn');
+                localStorage.removeItem('userEmail');
+                localStorage.removeItem('userName');
+                localStorage.removeItem('userId');
+                window.location.href = "index.html";
+            } catch (error) {
+                console.error("Logout error:", error);
+                localStorage.clear();
+                window.location.href = "index.html";
+            }
+        });
+    </script>
+</body>
+</html>
